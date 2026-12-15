@@ -14,6 +14,7 @@ permissions:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -28,20 +29,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and publish application image
-        uses: docker/build-push-action@v6
-        with:
-          context: ./eletrica_seinfra_of-main
-          file: ./eletrica_seinfra_of-main/Dockerfile
-          push: true
-          tags: |
-            ghcr.io/silaspaixao/eletrica-seinfra-of:myea-v2
-            ghcr.io/silaspaixao/eletrica-seinfra-of:sha-${{ github.sha }}
-
       - name: Build and publish OR-Tools route optimizer
         uses: docker/build-push-action@v6
         with:
           context: ./eletrica_seinfra_of-main/route-optimizer
           file: ./eletrica_seinfra_of-main/route-optimizer/Dockerfile
           push: true
-          tags: ghcr.io/silaspaixao/eletrica-seinfra-of:route-optimizer
+          tags: ghcr.io/silaspaixao/eletrica-seinfra-route-optimizer:latest
