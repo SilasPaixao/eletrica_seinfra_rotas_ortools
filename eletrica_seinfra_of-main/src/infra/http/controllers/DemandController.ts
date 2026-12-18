@@ -13,23 +13,50 @@ import { ptBR } from 'date-fns/locale';
 
 /** Gera o próximo código dentro da transação. O advisory lock serializa somente
  * a geração automática; a UNIQUE do PostgreSQL continua sendo a garantia final. */
+
 async function generateNextDemandCode(tx: any): Promise<string> {
-  await tx.$queryRaw`SELECT pg_advisory_xact_lock(741852963)`;
+  // Bloqueia a geração simultânea de códigos.
+  // A consulta retorna um inteiro, evitando o erro de desserialização do tipo void.
+  await tx.$queryRaw`
+    WITH lock_result AS MATERIALIZED (
+      SELECT pg_advisory_xact_lock(741852963)
+    )
+    SELECT 1::int AS locked
+    FROM lock_result
+  `;
+
   const latest = await tx.demand.findFirst({
-    where: { status: { in: ['PENDING', 'CONCLUDED'] } },
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    select: { codigo: true }
+    where: {
+      status: { in: ['PENDING', 'CONCLUDED'] }
+    },
+    orderBy: [
+      { createdAt: 'desc' },
+      { id: 'desc' }
+    ],
+    select: {
+      codigo: true
+    }
   });
+
   const suffix = String(latest?.codigo || '').match(/(\d+)$/);
   let next = suffix ? Number(suffix[1]) + 1 : 1;
+
   const year = new Date().getFullYear();
   let candidate = '';
+
   do {
     candidate = `DEM-${year}-${String(next).padStart(6, '0')}`;
     next += 1;
-  } while (await tx.demand.findUnique({ where: { codigo: candidate }, select: { id: true } }));
+  } while (
+    await tx.demand.findUnique({
+      where: { codigo: candidate },
+      select: { id: true }
+    })
+  );
+
   return candidate;
 }
+
 
 function normalizeDemandCode(value: unknown): string | null {
   if (value === undefined || value === null || String(value).trim() === '') return null;
